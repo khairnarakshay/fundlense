@@ -17,6 +17,13 @@ def dashboard_view(request):
     return render(request, "pages/dashboard/dashboard.html")
 
 
+def fundlense_ai_view(request):
+    """The single-turn AI question page, with an HTMX fragment for sidebar navigation."""
+    if request.headers.get("HX-Request"):
+        return render(request, "pages/fundlense_ai/fundlense_ai_content.html")
+    return render(request, "pages/fundlense_ai/fundlense_ai.html", {"active_nav": "fundlense_ai"})
+
+
 def statements_view(request):
     # If HTMX triggers the request, return ONLY the inner form/table fragment
     if request.headers.get('HX-Request'):

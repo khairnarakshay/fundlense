@@ -227,7 +227,7 @@
                 <li>
                     <!-- htmx attributes load content into #main-content without refreshing sidebar -->
                     <a href="{% url 'dashboard' %}"
-                       class="nav-item-link active"
+                       class="nav-item-link{% if active_nav != 'fundlense_ai' %} active{% endif %}"
                        hx-get="{% url 'dashboard' %}"
                        hx-target="#main-content"
                        hx-push-url="true">
@@ -271,9 +271,13 @@
                     </a>
                 </li>
                 <li>
-                    <a href="#" class="nav-item-link">
-                        <span class="link-left"><i class="bi bi-robot"></i> Ask SAGEAI</span>
-                        <i class="bi bi-lock-fill lock-icon"></i>
+                    <a href="{% url 'fundlense_ai' %}"
+                       class="nav-item-link{% if active_nav == 'fundlense_ai' %} active{% endif %}"
+                       hx-get="{% url 'fundlense_ai' %}"
+                       hx-target="#main-content"
+                       hx-push-url="true">
+                        <span class="link-left"><i class="bi bi-robot"></i> Ask Fundlense-AI</span>
+                        <i class="bi bi-stars"></i>
                     </a>
                 </li>
 

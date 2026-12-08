@@ -1,0 +1,506 @@
+<div class="d-flex flex-column w-100 p-3 p-md-4" data-page="aiChat" style="height: calc(100vh - 76px); min-height: 540px;">
+    <!-- Top Header Strip (Open Free Page) -->
+    <div class="d-flex flex-column flex-sm-row justify-content-between align-items-sm-center pb-3 mb-2 border-bottom border-secondary border-opacity-25 gap-2 flex-shrink-0">
+        <div class="d-flex align-items-center gap-3">
+            <div class="d-flex align-items-center justify-content-center rounded-3 bg-info bg-opacity-10 border border-info border-opacity-25 text-info" style="width: 38px; height: 38px;">
+                <i class="bi bi-stars fs-5"></i>
+            </div>
+            <div>
+                <div class="d-flex align-items-center gap-2">
+                    <h4 class="fw-bold text-light m-0">Seg AI</h4>
+                    <span class="badge bg-info bg-opacity-10 text-info border border-info border-opacity-25 rounded-pill px-2.5 py-0.5 small fw-semibold">Portfolio Assistant</span>
+                </div>
+                <small class="text-secondary">Ask about holdings, returns, AMC allocation, or portfolio insights.</small>
+            </div>
+        </div>
+
+        <button type="button" class="btn btn-sm btn-outline-secondary text-light rounded-pill px-3 py-1.5 fw-semibold align-self-start align-self-sm-center" onclick="window.Fundlense.aiChat.clearChat()">
+            <i class="bi bi-trash3 me-1"></i> New Chat
+        </button>
+    </div>
+
+    <!-- Scrollable Open Chat Stream -->
+    <div id="aiChatMessages" class="flex-grow-1 overflow-auto py-3 px-1 px-md-2" style="scroll-behavior: smooth;">
+        <!-- Open Welcome Intro + 3 Predefined Questions -->
+        <div id="aiWelcomeState" class="mx-auto my-2" style="max-width: 960px;">
+            <span class="badge bg-info bg-opacity-10 text-info border border-info border-opacity-25 rounded-pill px-3 py-1 small fw-bold mb-2">SEG AI</span>
+            <h5 class="fw-bold text-light mb-1">How can I help with your portfolio today?</h5>
+            <p class="text-secondary small mb-4">Pick a common question below or type your own query.</p>
+
+            <div class="row g-3" id="predefinedQuestionsRow">
+                <div class="col-md-4">
+                    <button type="button" class="w-100 h-100 text-start p-3 rounded-3 bg-transparent border border-secondary border-opacity-50 text-light ai-suggestion-btn" onclick="window.Fundlense.aiChat.askQuestion('Show my top performing funds and returns')">
+                        <div class="d-flex justify-content-between align-items-center mb-1">
+                            <span class="text-info small fw-bold">RETURNS</span>
+                            <i class="bi bi-arrow-up-right text-info small"></i>
+                        </div>
+                        <div class="fw-semibold small">Top performing funds</div>
+                        <div class="text-secondary mt-1" style="font-size: 0.78rem;">Check best gains, XIRR &amp; fund returns</div>
+                    </button>
+                </div>
+
+                <div class="col-md-4">
+                    <button type="button" class="w-100 h-100 text-start p-3 rounded-3 bg-transparent border border-secondary border-opacity-50 text-light ai-suggestion-btn" onclick="window.Fundlense.aiChat.askQuestion('Give me a complete summary of my current portfolio and top holdings')">
+                        <div class="d-flex justify-content-between align-items-center mb-1">
+                            <span class="text-success small fw-bold">OVERVIEW</span>
+                            <i class="bi bi-arrow-up-right text-info small"></i>
+                        </div>
+                        <div class="fw-semibold small">Portfolio summary</div>
+                        <div class="text-secondary mt-1" style="font-size: 0.78rem;">Total value, invested cost &amp; net gain</div>
+                    </button>
+                </div>
+
+                <div class="col-md-4">
+                    <button type="button" class="w-100 h-100 text-start p-3 rounded-3 bg-transparent border border-secondary border-opacity-50 text-light ai-suggestion-btn" onclick="window.Fundlense.aiChat.askQuestion('Analyze my portfolio concentration risk and diversification')">
+                        <div class="d-flex justify-content-between align-items-center mb-1">
+                            <span class="text-warning small fw-bold">DIVERSIFICATION</span>
+                            <i class="bi bi-arrow-up-right text-info small"></i>
+                        </div>
+                        <div class="fw-semibold small">Concentration &amp; risk</div>
+                        <div class="text-secondary mt-1" style="font-size: 0.78rem;">AMC weight, exposure &amp; balance</div>
+                    </button>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Bottom Composer (Quick Prompts + Input Bar) -->
+    <div class="pt-2 flex-shrink-0">
+        <div class="mx-auto" style="max-width: 980px;">
+            <!-- Quick Predefined Chips -->
+            <div class="d-flex align-items-center gap-2 overflow-auto pb-2 mb-1">
+                <span class="text-secondary small fw-semibold text-nowrap"><i class="bi bi-lightning-charge text-info me-1"></i>Quick prompts:</span>
+                <button type="button" class="btn btn-sm btn-outline-secondary text-light rounded-pill px-3 py-1 text-nowrap" style="font-size: 0.78rem;" onclick="window.Fundlense.aiChat.askQuestion('Show my top performing funds and returns')">
+                    Top performing funds
+                </button>
+                <button type="button" class="btn btn-sm btn-outline-secondary text-light rounded-pill px-3 py-1 text-nowrap" style="font-size: 0.78rem;" onclick="window.Fundlense.aiChat.askQuestion('Give me a complete summary of my current portfolio and top holdings')">
+                    Portfolio summary
+                </button>
+                <button type="button" class="btn btn-sm btn-outline-secondary text-light rounded-pill px-3 py-1 text-nowrap" style="font-size: 0.78rem;" onclick="window.Fundlense.aiChat.askQuestion('Analyze my portfolio concentration risk and diversification')">
+                    Concentration &amp; risk
+                </button>
+            </div>
+
+            <!-- Input Form -->
+            <form id="aiChatForm" class="d-flex align-items-end gap-2 p-2 rounded-4 bg-dark bg-opacity-75 border border-secondary border-opacity-50" onsubmit="window.Fundlense.aiChat.handleSubmit(event)">
+                <textarea
+                    id="aiChatInput"
+                    rows="1"
+                    class="form-control bg-transparent text-light border-0 shadow-none px-2 py-2"
+                    placeholder="Ask Seg AI anything about your mutual funds, returns, or holdings..."
+                    style="resize: none; max-height: 140px; overflow-y: auto;"
+                    oninput="window.Fundlense.aiChat.autoResize(this)"
+                    onkeydown="window.Fundlense.aiChat.handleKeyDown(event)"
+                ></textarea>
+                <button type="submit" id="aiSendBtn" class="btn btn-info text-dark fw-bold rounded-3 px-3 py-2 d-flex align-items-center justify-content-center flex-shrink-0" style="height: 40px;">
+                    <i class="bi bi-send-fill"></i>
+                </button>
+            </form>
+        </div>
+    </div>
+</div>
+
+<style>
+    .ai-suggestion-btn {
+        transition: transform 0.15s ease, border-color 0.15s ease, background-color 0.15s ease;
+    }
+    .ai-suggestion-btn:hover {
+        transform: translateY(-2px);
+        border-color: rgba(6, 182, 212, 0.65) !important;
+        background-color: rgba(6, 182, 212, 0.06) !important;
+    }
+    .ai-user-bubble {
+        background-color: #0e3340;
+        border: 1px solid rgba(34, 211, 238, 0.45);
+        color: #f0f9ff;
+    }
+    .ai-markdown-body p {
+        margin-bottom: 0.65rem;
+        line-height: 1.65;
+    }
+    .ai-markdown-body p:last-child {
+        margin-bottom: 0;
+    }
+    .ai-markdown-body ul {
+        margin: 0.4rem 0 0.85rem 0;
+        padding-left: 1.25rem;
+    }
+    .ai-markdown-body li {
+        margin-bottom: 0.35rem;
+        line-height: 1.6;
+    }
+    .ai-table-wrap {
+        width: 100%;
+        overflow-x: auto;
+        margin: 0.75rem 0 0.95rem 0;
+        border-radius: 0.75rem;
+        border: 1px solid rgba(148, 163, 184, 0.25);
+        background-color: rgba(15, 23, 42, 0.45);
+    }
+    .ai-table-wrap table {
+        width: 100%;
+        margin-bottom: 0;
+        border-collapse: collapse;
+        font-size: 0.86rem;
+    }
+    .ai-table-wrap th {
+        background-color: rgba(6, 182, 212, 0.12);
+        color: #67e8f9;
+        font-weight: 700;
+        text-align: left;
+        padding: 0.6rem 0.85rem;
+        border-bottom: 1px solid rgba(148, 163, 184, 0.25);
+        white-space: nowrap;
+    }
+    .ai-table-wrap td {
+        padding: 0.55rem 0.85rem;
+        color: #e2e8f0;
+        border-bottom: 1px solid rgba(148, 163, 184, 0.12);
+        vertical-align: top;
+    }
+    .ai-table-wrap tr:last-child td {
+        border-bottom: none;
+    }
+    .ai-table-wrap tr:hover td {
+        background-color: rgba(255, 255, 255, 0.03);
+    }
+</style>
+
+<script>
+    window.Fundlense = window.Fundlense || {};
+
+    window.Fundlense.aiChat = {
+        isSending: false,
+
+        init: function () {
+            this.isSending = false;
+            const inputEl = document.getElementById('aiChatInput');
+            if (inputEl) {
+                inputEl.focus();
+            }
+        },
+
+        autoResize: function (textarea) {
+            if (!textarea) return;
+            textarea.style.height = 'auto';
+            textarea.style.height = Math.min(textarea.scrollHeight, 140) + 'px';
+        },
+
+        handleKeyDown: function (event) {
+            if (event.key === 'Enter' && !event.shiftKey) {
+                event.preventDefault();
+                this.handleSubmit(event);
+            }
+        },
+
+        handleSubmit: function (event) {
+            if (event) event.preventDefault();
+            const inputEl = document.getElementById('aiChatInput');
+            if (!inputEl) return;
+
+            const question = inputEl.value;
+            if (!question || !question.trim() || this.isSending) return;
+
+            inputEl.value = '';
+            inputEl.style.height = 'auto';
+            this.askQuestion(question);
+        },
+
+        askQuestion: async function (questionText) {
+            if (!questionText || !questionText.trim() || this.isSending) return;
+
+            this.isSending = true;
+            this.setLoadingState(true);
+            this.hideWelcomeState();
+
+            this.appendUserMessage(questionText.trim());
+            const typingId = this.appendTypingIndicator();
+
+            try {
+                const response = await secureFetch('/ai/api/v1/chat/', 'POST', {
+                    question: questionText
+                });
+
+                this.removeElement(typingId);
+
+                if (response && response.st === 200 && response.data && response.data.answer) {
+                    this.appendAiMessage(response.data.answer, response.data.as_of);
+                } else {
+                    const errMsg = (response && response.msg) ? response.msg : 'Unable to fetch response from Seg AI right now.';
+                    this.appendErrorMessage(errMsg);
+                }
+            } catch (err) {
+                console.error('[Seg AI] Chat API error:', err);
+                this.removeElement(typingId);
+                this.appendErrorMessage('Network error while connecting to Seg AI. Please try again.');
+            } finally {
+                this.isSending = false;
+                this.setLoadingState(false);
+                this.scrollToBottom();
+            }
+        },
+
+        clearChat: function () {
+            const messagesEl = document.getElementById('aiChatMessages');
+            if (!messagesEl) return;
+
+            Array.from(messagesEl.children).forEach(child => {
+                if (child.id !== 'aiWelcomeState') {
+                    child.remove();
+                }
+            });
+
+            const welcomeEl = document.getElementById('aiWelcomeState');
+            if (welcomeEl) {
+                welcomeEl.classList.remove('d-none');
+            }
+        },
+
+        hideWelcomeState: function () {
+            const welcomeEl = document.getElementById('aiWelcomeState');
+            if (welcomeEl && !welcomeEl.classList.contains('d-none')) {
+                welcomeEl.classList.add('d-none');
+            }
+        },
+
+        setLoadingState: function (loading) {
+            const sendBtn = document.getElementById('aiSendBtn');
+            const inputEl = document.getElementById('aiChatInput');
+            if (sendBtn) sendBtn.disabled = loading;
+            if (inputEl) inputEl.disabled = loading;
+        },
+
+        appendUserMessage: function (text) {
+            const messagesEl = document.getElementById('aiChatMessages');
+            if (!messagesEl) return;
+
+            const row = document.createElement('div');
+            row.className = 'd-flex justify-content-end mb-3 mx-auto';
+            row.style.maxWidth = '960px';
+
+            const bubble = document.createElement('div');
+            bubble.className = 'px-4 py-2.5 rounded-4 ai-user-bubble fw-medium';
+            bubble.style.maxWidth = '78%';
+            bubble.style.whiteSpace = 'pre-wrap';
+            bubble.textContent = text;
+
+            row.appendChild(bubble);
+            messagesEl.appendChild(row);
+            this.scrollToBottom();
+        },
+
+        appendAiMessage: function (markdownText, asOf) {
+            const messagesEl = document.getElementById('aiChatMessages');
+            if (!messagesEl) return;
+
+            const row = document.createElement('div');
+            row.className = 'd-flex justify-content-start align-items-start gap-3 mb-4 pb-3 border-bottom border-secondary border-opacity-15 mx-auto';
+            row.style.maxWidth = '960px';
+
+            const avatar = document.createElement('div');
+            avatar.className = 'd-flex align-items-center justify-content-center rounded-circle bg-info bg-opacity-10 border border-info border-opacity-25 text-info flex-shrink-0 mt-1';
+            avatar.style.width = '34px';
+            avatar.style.height = '34px';
+            avatar.innerHTML = '<i class="bi bi-stars small"></i>';
+
+            const body = document.createElement('div');
+            body.className = 'flex-grow-1 text-light ai-markdown-body';
+            body.innerHTML = this.renderMarkdown(markdownText);
+
+            if (asOf) {
+                const formattedTime = this.formatAsOf(asOf);
+                if (formattedTime) {
+                    const footer = document.createElement('div');
+                    footer.className = 'mt-2 text-secondary';
+                    footer.style.fontSize = '0.75rem';
+                    footer.textContent = `Data as of ${formattedTime}`;
+                    body.appendChild(footer);
+                }
+            }
+
+            row.appendChild(avatar);
+            row.appendChild(body);
+            messagesEl.appendChild(row);
+            this.scrollToBottom();
+        },
+
+        appendTypingIndicator: function () {
+            const messagesEl = document.getElementById('aiChatMessages');
+            const id = 'ai-typing-' + Date.now();
+            if (!messagesEl) return id;
+
+            const row = document.createElement('div');
+            row.id = id;
+            row.className = 'd-flex justify-content-start align-items-center gap-3 mb-3 mx-auto';
+            row.style.maxWidth = '960px';
+            row.innerHTML = `
+                <div class="d-flex align-items-center justify-content-center rounded-circle bg-info bg-opacity-10 border border-info border-opacity-25 text-info flex-shrink-0" style="width: 34px; height: 34px;">
+                    <i class="bi bi-stars small"></i>
+                </div>
+                <div class="text-secondary small d-flex align-items-center gap-2 py-1">
+                    <span class="spinner-border spinner-border-sm text-info" role="status"></span>
+                    <span>Seg AI is analyzing your portfolio...</span>
+                </div>
+            `;
+
+            messagesEl.appendChild(row);
+            this.scrollToBottom();
+            return id;
+        },
+
+        appendErrorMessage: function (errorText) {
+            const messagesEl = document.getElementById('aiChatMessages');
+            if (!messagesEl) return;
+
+            const row = document.createElement('div');
+            row.className = 'd-flex justify-content-start mb-3 mx-auto';
+            row.style.maxWidth = '960px';
+            row.innerHTML = `
+                <div class="px-3 py-2 rounded-3 bg-danger bg-opacity-10 border border-danger border-opacity-25 text-danger small">
+                    <i class="bi bi-exclamation-triangle me-1"></i> ${this.escapeHtml(errorText)}
+                </div>
+            `;
+            messagesEl.appendChild(row);
+            this.scrollToBottom();
+        },
+
+        removeElement: function (id) {
+            const el = document.getElementById(id);
+            if (el) el.remove();
+        },
+
+        scrollToBottom: function () {
+            const messagesEl = document.getElementById('aiChatMessages');
+            if (messagesEl) {
+                messagesEl.scrollTop = messagesEl.scrollHeight;
+            }
+        },
+
+        formatAsOf: function (isoString) {
+            const date = new Date(isoString);
+            if (isNaN(date.getTime())) return '';
+            return date.toLocaleString('en-IN', {
+                day: '2-digit',
+                month: 'short',
+                year: 'numeric',
+                hour: '2-digit',
+                minute: '2-digit'
+            });
+        },
+
+        escapeHtml: function (str) {
+            return String(str)
+                .replace(/&/g, '&amp;')
+                .replace(/</g, '&lt;')
+                .replace(/>/g, '&gt;')
+                .replace(/"/g, '&quot;');
+        },
+
+        formatInline: function (text) {
+            let formatted = this.escapeHtml(text);
+            formatted = formatted.replace(/\*\*(.+?)\*\*/g, '<strong class="text-light fw-bold">$1</strong>');
+            formatted = formatted.replace(/`([^`]+)`/g, '<code class="px-1.5 py-0.5 rounded bg-black text-info small">$1</code>');
+            return formatted;
+        },
+
+        isTableSeparator: function (line) {
+            const trimmed = line.trim();
+            return /^\|?[\s:-]+\|[\s|:-]*$/.test(trimmed) && trimmed.includes('-');
+        },
+
+        splitTableRow: function (line) {
+            let trimmed = line.trim();
+            if (trimmed.startsWith('|')) trimmed = trimmed.slice(1);
+            if (trimmed.endsWith('|')) trimmed = trimmed.slice(0, -1);
+            return trimmed.split('|').map(cell => cell.trim());
+        },
+
+        renderMarkdown: function (mdText) {
+            if (!mdText) return '';
+            const lines = mdText.replace(/\r\n/g, '\n').split('\n');
+            let html = '';
+            let i = 0;
+            let inList = false;
+
+            const closeList = () => {
+                if (inList) {
+                    html += '</ul>';
+                    inList = false;
+                }
+            };
+
+            while (i < lines.length) {
+                const line = lines[i];
+                const trimmed = line.trim();
+
+                if (
+                    trimmed.includes('|') &&
+                    i + 1 < lines.length &&
+                    this.isTableSeparator(lines[i + 1])
+                ) {
+                    closeList();
+                    const headers = this.splitTableRow(lines[i]);
+                    i += 2;
+
+                    const rows = [];
+                    while (i < lines.length && lines[i].trim().includes('|') && lines[i].trim() !== '') {
+                        rows.push(this.splitTableRow(lines[i]));
+                        i++;
+                    }
+
+                    html += '<div class="ai-table-wrap"><table><thead><tr>';
+                    headers.forEach(h => {
+                        html += `<th>${this.formatInline(h)}</th>`;
+                    });
+                    html += '</tr></thead><tbody>';
+
+                    rows.forEach(r => {
+                        html += '<tr>';
+                        for (let c = 0; c < headers.length; c++) {
+                            const cellVal = r[c] !== undefined ? r[c] : '';
+                            html += `<td>${this.formatInline(cellVal)}</td>`;
+                        }
+                        html += '</tr>';
+                    });
+
+                    html += '</tbody></table></div>';
+                    continue;
+                }
+
+                if (trimmed === '') {
+                    closeList();
+                    i++;
+                    continue;
+                }
+
+                if (/^[-*]\s+/.test(trimmed)) {
+                    if (!inList) {
+                        html += '<ul>';
+                        inList = true;
+                    }
+                    const itemContent = trimmed.replace(/^[-*]\s+/, '');
+                    html += `<li>${this.formatInline(itemContent)}</li>`;
+                    i++;
+                    continue;
+                }
+
+                closeList();
+                let paraLines = [this.formatInline(line)];
+                i++;
+                while (
+                    i < lines.length &&
+                    lines[i].trim() !== '' &&
+                    !/^[-*]\s+/.test(lines[i].trim()) &&
+                    !(lines[i].trim().includes('|') && i + 1 < lines.length && this.isTableSeparator(lines[i + 1]))
+                ) {
+                    paraLines.push(this.formatInline(lines[i]));
+                    i++;
+                }
+                html += `<p>${paraLines.join('<br>')}</p>`;
+            }
+
+            closeList();
+            return html;
+        }
+    };
+</script>

@@ -13,6 +13,14 @@ class AIIntelligenceError(Exception):
     """Base class for every exception raised by the ai_intelligence app."""
 
 
+class ConversationNotFound(AIIntelligenceError):
+    """Raised when a conversation ID does not belong to the authenticated user."""
+
+
+class MemoryNotFound(AIIntelligenceError):
+    """Raised when a memory ID does not belong to the authenticated user."""
+
+
 class LLMConfigurationError(AIIntelligenceError):
     """Raised by the provider factory/configuration loader for missing or
     invalid configuration - e.g. an unknown AI_LLM_PROVIDER value, or a

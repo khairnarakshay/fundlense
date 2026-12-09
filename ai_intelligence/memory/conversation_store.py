@@ -11,7 +11,7 @@ from django.utils import timezone
 from ai_intelligence.domain.exceptions import ConversationNotFound
 from ai_intelligence.memory.context_window import estimate_tokens
 from ai_intelligence.models import ChatConversation, ChatMessage
-from ai_intelligence.selectors import get_conversation
+from ai_intelligence.rag.selectors import get_conversation
 
 TITLE_MAX_CHARS = 60
 

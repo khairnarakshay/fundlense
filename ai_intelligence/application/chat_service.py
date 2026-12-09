@@ -17,6 +17,8 @@ from langchain_core.messages import HumanMessage, SystemMessage
 
 from ai_intelligence.domain.exceptions import AIIntelligenceError, LLMProviderError
 from ai_intelligence.llm.factory import get_chat_model
+from ai_intelligence.conf import ai_int
+from ai_intelligence.memory.context_window import build_history
 from ai_intelligence.portfolio.analysis_engine import analyze_portfolio
 from ai_intelligence.portfolio.context_builder import build_portfolio_snapshot
 from ai_intelligence.prompts.system import BASE_SYSTEM_PROMPT, build_grounding_context
@@ -29,7 +31,7 @@ class ChatInputError(AIIntelligenceError):
     this to a 400, distinct from a provider/server failure."""
 
 
-def ask_portfolio_question(user, question: str, chat_model=None) -> dict:
+def ask_portfolio_question(user, question: str, chat_model=None, conversation=None) -> dict:
     """
     chat_model: inject a fake/stub object (anything with an .invoke(messages)
     method returning something with a .content attribute) in tests instead of
@@ -48,8 +50,14 @@ def ask_portfolio_question(user, question: str, chat_model=None) -> dict:
     system_content = BASE_SYSTEM_PROMPT + "\n\n" + build_grounding_context(analysis)
     messages = [
         SystemMessage(content=system_content),
-        HumanMessage(content=question)
     ]
+    if conversation is not None:
+        history = build_history(
+            conversation,
+            ai_int("AI_CHAT_RECENT_TOKEN_BUDGET"),
+        )
+        messages.extend(history.messages)
+    messages.append(HumanMessage(content=question))
 
     model = chat_model or get_chat_model()
     try:

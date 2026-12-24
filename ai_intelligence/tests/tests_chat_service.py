@@ -15,6 +15,7 @@ from django.test import SimpleTestCase
 
 from ai_intelligence.application.chat_service import ChatInputError, ask_portfolio_question
 from ai_intelligence.domain.schemas import ConcentrationMetrics, DataCompletenessWarning, PortfolioAnalysisResult
+from ai_intelligence.embeddings.factory import EmbeddingConfig
 
 NOW = datetime(2026, 10, 22, tzinfo=timezone.utc)
 
@@ -100,7 +101,7 @@ class ChatGroundingTests(SimpleTestCase):
         result = ask_portfolio_question(user=object(), question="How is my portfolio doing?", chat_model=fake)
 
         self.assertIn("no holdings", fake.last_messages[0].content.lower())
-        self.assertEqual(result["answer"], fake.response_text)
+        self.assertEqual(result["answer"], "I don't have enough verified portfolio information to answer this accurately.")
 
     @patch("ai_intelligence.application.chat_service.analyze_portfolio")
     @patch("ai_intelligence.application.chat_service.build_portfolio_snapshot")
@@ -111,6 +112,54 @@ class ChatGroundingTests(SimpleTestCase):
 
         result = ask_portfolio_question(user=object(), question="value?", chat_model=fake)
 
-        self.assertEqual(result["answer"], "Your portfolio is worth 11000.")
+        self.assertIn("₹11,000.00", result["answer"])
         self.assertIn("xirr", result["not_computed"])
         self.assertEqual(result["as_of"], NOW.isoformat())
+        self.assertEqual(result["citations"], [])
+
+    @patch("ai_intelligence.application.chat_service.format_knowledge_context")
+    @patch("ai_intelligence.application.chat_service.retrieve_knowledge")
+    @patch("ai_intelligence.application.chat_service.load_embedding_config")
+    @patch("ai_intelligence.application.chat_service.analyze_portfolio")
+    @patch("ai_intelligence.application.chat_service.build_portfolio_snapshot")
+    def test_rag_context_and_citations_are_added_to_chat(
+        self,
+        mock_snapshot,
+        mock_analyze,
+        mock_load_config,
+        mock_retrieve,
+        mock_format_context,
+    ):
+        mock_snapshot.return_value = object()
+        mock_analyze.return_value = _full_analysis()
+        mock_load_config.return_value = EmbeddingConfig(
+            provider="fake",
+            model_id="hashing-v1",
+            dimensions=384,
+            api_token=None,
+        )
+        mock_retrieve.return_value = [object()]
+        mock_format_context.return_value = (
+            "<knowledge_base>\n[1] Guide (education)\nExit load is a fee.\n</knowledge_base>",
+            [{
+                "number": 1,
+                "title": "Guide",
+                "source": "guide.md",
+                "doc_type": "education",
+                "version": "",
+                "chunk_index": 0,
+            }],
+        )
+        fake = FakeChatModel()
+        user = object()
+
+        result = ask_portfolio_question(
+            user=user,
+            question="What is an exit load?",
+            chat_model=fake,
+        )
+
+        mock_retrieve.assert_called_once_with("What is an exit load?", user=user)
+        self.assertIn("Knowledge retrieved for this question", fake.last_messages[0].content)
+        self.assertIn("[1] Guide", fake.last_messages[0].content)
+        self.assertEqual(result["citations"][0]["source"], "guide.md")

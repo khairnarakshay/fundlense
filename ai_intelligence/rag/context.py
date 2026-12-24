@@ -2,6 +2,7 @@
 """Turns retrieved chunks into (a) the prompt block and (b) the citations returned to the client."""
 from __future__ import annotations
 
+from ai_intelligence.domain.input_security import unsafe_context
 from ai_intelligence.rag.retrieval import RetrievedChunk
 
 
@@ -14,7 +15,12 @@ def format_knowledge_context(chunks: list[RetrievedChunk]) -> tuple[str, list[di
     if not chunks:
         return "", []
     lines, citations = ["<knowledge_base>"], []
-    for number, chunk in enumerate(chunks, start=1):
+    for chunk in chunks:
+        if any(unsafe_context(value) for value in (
+            chunk.content, chunk.document_title, chunk.source, chunk.doc_type, chunk.version
+        )):
+            continue
+        number = len(citations) + 1
         label = chunk.document_title + (f", {chunk.version}" if chunk.version else "")
         text = chunk.content.replace("</knowledge_base>", "").replace("<knowledge_base>", "")
         lines.append(f"[{number}] {label} ({chunk.doc_type})\n{text}\n")

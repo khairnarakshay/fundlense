@@ -4,16 +4,26 @@ from __future__ import annotations
 
 from rest_framework import serializers
 
+from ai_intelligence.domain.exceptions import ChatInputError
+from ai_intelligence.domain.input_security import validate_question
 from ai_intelligence.models import ChatConversation, ChatMessage, UserMemory
 
 ALLOWED_PAGE_SIZES = (10, 20, 50, 100)
 
 
+class ChatTextField(serializers.CharField):
+    def to_internal_value(self, data):
+        try:
+            return validate_question(data)
+        except ChatInputError as exc:
+            raise serializers.ValidationError(str(exc)) from None
+
+
 class ChatRequestSerializer(serializers.Serializer):
     """`question` is accepted as an alias of `message`, for clients of the earlier single-turn endpoint.
     Note what is NOT here: any user id. The user always comes from the authenticated request."""
-    message = serializers.CharField(required=False, trim_whitespace=True)
-    question = serializers.CharField(required=False, trim_whitespace=True)
+    message = ChatTextField(required=False)
+    question = ChatTextField(required=False)
     conversation_id = serializers.IntegerField(required=False, allow_null=True, min_value=1)
 
     def validate(self, attrs):

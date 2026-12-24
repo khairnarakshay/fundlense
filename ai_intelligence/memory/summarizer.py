@@ -18,6 +18,7 @@ import logging
 
 from langchain_core.messages import HumanMessage, SystemMessage
 
+from ai_intelligence.domain.input_security import unsafe_context
 from ai_intelligence.models import ChatConversation, ChatMessage
 
 logger = logging.getLogger(__name__)
@@ -61,13 +62,16 @@ def maybe_summarize(conversation: ChatConversation, chat_model, *, trigger_token
         return False
 
     to_fold = pending[:-keep_recent] if keep_recent else pending
-    transcript = "\n".join(f"{m.role.upper()}: {m.content}" for m in to_fold)
-    prompt = (f"EXISTING SUMMARY:\n{conversation.summary or '(none yet)'}\n\n"
+    transcript = "\n".join(f"{m.role.upper()}: {m.content}" for m in to_fold if not unsafe_context(m.content))
+    if not transcript:
+        return False
+    summary = "" if unsafe_context(conversation.summary) else conversation.summary
+    prompt = (f"EXISTING SUMMARY:\n{summary or '(none yet)'}\n\n"
               f"NEW MESSAGES:\n{transcript}")
     response = chat_model.invoke([SystemMessage(content=SUMMARY_INSTRUCTIONS), HumanMessage(content=prompt)])
     new_summary = _content_text(response.content).strip()[:MAX_SUMMARY_CHARS]
-    if not new_summary:
-        logger.warning("Summarizer returned an empty summary; keeping the old one")
+    if not new_summary or unsafe_context(new_summary):
+        logger.warning("Summarizer returned an invalid summary; keeping the old one")
         return False
 
     updated = (ChatConversation.objects

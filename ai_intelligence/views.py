@@ -74,17 +74,17 @@ class ChatAPIView(APIView):
             return api_response(400, str(exc))
         except ConversationNotFound as exc:
             return api_response(404, str(exc))
-        except LLMConfigurationError as exc:
-            logger.error("AI chat misconfigured: %s", exc)
+        except LLMConfigurationError:
+            logger.error("AI chat misconfigured")
             return api_response(500, "The AI assistant is not configured correctly.")
         except LLMProviderError:
             # covers whatever LangChain/the underlying provider raised - network
             # error, rate limit, timeout, bad response - normalized to one type
             # by chat_service.py so this is the only provider-failure branch needed.
-            logger.exception("AI provider error during chat for user_id=%s", request.user.id)
+            logger.error("AI provider error during chat for user_id=%s", request.user.id)
             return api_response(502, "The AI assistant is temporarily unavailable. Please try again.")
         except Exception:                                   # noqa: BLE001
-            logger.exception("Unexpected error during chat for user_id=%s", request.user.id)
+            logger.error("Unexpected error during chat for user_id=%s", request.user.id)
             return api_response(500, "Something went wrong.")
 
         result["conversation_id"] = conversation.id

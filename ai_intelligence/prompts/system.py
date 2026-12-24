@@ -4,6 +4,7 @@ Static instructions given TO the LLM, and the template that grounds them in one
 user's verified PortfolioAnalysisResult (Phase 3). No LLM-generated content ever
 lives in this file - only what we tell the model, built fresh per request.
 """
+from ai_intelligence.domain.input_security import unsafe_context
 from ai_intelligence.domain.policies import render_rules
 from ai_intelligence.domain.schemas import PortfolioAnalysisResult
 
@@ -12,6 +13,11 @@ BASE_SYSTEM_PROMPT = (
     "Rules you must follow:\n" + render_rules() + "\n"
     "- If the portfolio has no holdings, or the data is insufficient to answer the question, say that directly."
 )
+
+
+def _label(value: str) -> str:
+    """Screen descriptive text only, leaving verified numeric fields intact."""
+    return "[omitted]" if value and unsafe_context(value) else value
 
 
 def build_grounding_context(analysis: PortfolioAnalysisResult) -> str:
@@ -39,27 +45,27 @@ def build_grounding_context(analysis: PortfolioAnalysisResult) -> str:
 
     if analysis.allocation_by_asset_type:
         lines.append("Allocation by asset type:")
-        lines += [f"  - {a.label}: {a.percent}%" for a in analysis.allocation_by_asset_type]
+        lines += [f"  - {_label(a.label)}: {a.percent}%" for a in analysis.allocation_by_asset_type]
 
     if analysis.allocation_by_amc:
         lines.append("Allocation by AMC:")
-        lines += [f"  - {a.label}: {a.percent}%" for a in analysis.allocation_by_amc]
+        lines += [f"  - {_label(a.label)}: {a.percent}%" for a in analysis.allocation_by_amc]
 
     c = analysis.concentration
     if c.top_holding_name:
-        lines.append(f"- Largest single holding: {c.top_holding_name} ({c.top_holding_percent}% of portfolio)")
+        lines.append(f"- Largest single holding: {_label(c.top_holding_name)} ({c.top_holding_percent}% of portfolio)")
     if c.top_amc_name:
-        lines.append(f"- Largest AMC exposure: {c.top_amc_name} ({c.top_amc_percent}% of portfolio)")
+        lines.append(f"- Largest AMC exposure: {_label(c.top_amc_name)} ({c.top_amc_percent}% of portfolio)")
     if c.herfindahl_index is not None:
-        lines.append(f"- Concentration index (HHI): {c.herfindahl_index} - {c.herfindahl_label}")
+        lines.append(f"- Concentration index (HHI): {c.herfindahl_index} - {_label(c.herfindahl_label)}")
 
     if analysis.holdings:
         lines.append("Holdings (largest first). Return figures are the FUND's own market "
                      "performance, NOT this investor's personal return:")
         for h in analysis.holdings:
-            meta = h.amc_name + (f", {h.category}" if h.category else "")
+            meta = _label(h.amc_name) + (f", {_label(h.category)}" if h.category else "")
             if h.weight_percent is None:
-                lines.append(f"  - {h.scheme_name} ({meta}): no live price available, "
+                lines.append(f"  - {_label(h.scheme_name)} ({meta}): no live price available, "
                              f"excluded from value-based figures")
                 continue
             parts = [f"value {h.market_value}", f"weight {h.weight_percent}%"]
@@ -76,7 +82,7 @@ def build_grounding_context(analysis: PortfolioAnalysisResult) -> str:
                 parts.append(f"fund 3Y CAGR {h.cagr_3y}%")
             if h.expense_ratio is not None:
                 parts.append(f"expense ratio {h.expense_ratio}%")
-            lines.append(f"  - {h.scheme_name} ({meta}): " + ", ".join(parts))
+            lines.append(f"  - {_label(h.scheme_name)} ({meta}): " + ", ".join(parts))
 
     if analysis.portfolio_weighted_volatility_1y is not None:
         lines.append(f"- Value-weighted 1Y volatility (proxy, NOT true portfolio volatility - correlation "
@@ -84,10 +90,10 @@ def build_grounding_context(analysis: PortfolioAnalysisResult) -> str:
 
     if analysis.warnings:
         lines.append("Data warnings (mention these if relevant to the question):")
-        lines += [f"  - {w.message}" for w in analysis.warnings]
+        lines += [f"  - {_label(w.message)}" for w in analysis.warnings]
 
     if analysis.not_computed:
-        lines.append(f"NOT available / not computed yet: {', '.join(analysis.not_computed)}. "
+        lines.append(f"NOT available / not computed yet: {', '.join(map(_label, analysis.not_computed))}. "
                      f"If the question needs one of these, say it isn't available instead of estimating it.")
 
     return "\n".join(lines)

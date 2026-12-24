@@ -84,7 +84,9 @@ SECURITY_INVARIANTS = """
 4. Error responses never include another user's data, another user's id, or
    internal stack traces - views.py returns generic messages and logs detail
    server-side only.
-5. Future RAG/document retrieval (deferred) must apply the same rule:
+5. Validate chat input before persistence, portfolio work, or provider calls.
+   Exclude unsafe historical and retrieved text. Never log rejected input.
+6. Future RAG/document retrieval (deferred) must apply the same rule:
    access-control filtering happens in the query, before content reaches the
    model - never "ask the model not to use document X."
 """

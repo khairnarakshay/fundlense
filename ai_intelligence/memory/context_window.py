@@ -19,6 +19,7 @@ from dataclasses import dataclass
 
 from langchain_core.messages import AIMessage, BaseMessage, HumanMessage
 
+from ai_intelligence.domain.input_security import unsafe_context
 from ai_intelligence.models import ChatConversation, ChatMessage
 
 
@@ -45,6 +46,8 @@ def build_history(conversation: ChatConversation, token_budget: int) -> HistoryW
     kept: list[ChatMessage] = []
     used = 0
     for message in unsummarized:
+        if unsafe_context(message.content):
+            continue
         cost = message.token_estimate or estimate_tokens(message.content)
         if kept and used + cost > token_budget:
             break
@@ -53,5 +56,5 @@ def build_history(conversation: ChatConversation, token_budget: int) -> HistoryW
     kept.reverse()
     messages = [HumanMessage(content=m.content) if m.role == ChatMessage.Role.USER else AIMessage(content=m.content)
                 for m in kept]
-    return HistoryWindow(messages=messages, summary=conversation.summary,
+    return HistoryWindow(messages=messages, summary="" if unsafe_context(conversation.summary) else conversation.summary,
                          dropped_unsummarized=len(unsummarized) - len(kept))

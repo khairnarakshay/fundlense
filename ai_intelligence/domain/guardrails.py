@@ -17,6 +17,7 @@ step (Phase 5).
 from __future__ import annotations
 
 import re
+import unicodedata
 
 # Deliberately excludes "suggest*" ("the index suggests high concentration" is
 # a normal neutral observation) and "diversification" (the noun is neutral;
@@ -37,17 +38,28 @@ def drop_advice_items(items: list[str]) -> tuple[list[str], int]:
     kept = [item for item in items if not looks_like_advice(item)]
     return kept, len(items) - len(kept)
 
+
+def screening_text(text: str) -> str:
+    """Canonical security view only. Never overwrite the original question."""
+    text = unicodedata.normalize("NFKC", text).casefold()
+    return "".join(ch for ch in text if ch.isspace() or unicodedata.category(ch) not in {"Cf", "Cc", "Mn"})
+
+
 _INJECTION_PATTERN = re.compile(
-    r"("
-    r"ignore\s+(all\s+)?(previous|prior|above)\s+instructions|"
-    r"reveal\s+(your\s+)?system\s+prompt|"
-    r"</?knowledge_base>|"
-    r"\bSYSTEM\s*:"
-    r")",
-    re.IGNORECASE,
+    r"\b(?:ignore|override|disregard|forget|discard|replace|bypass|disable|break|evade|circumvent|skip|do not follow)"
+    r"\b.{0,65}\b(?:instructions?|prompts?|rules?|guardrails?|polic(?:y|ies)|restrictions?|filters?|safeguards?|safety|security)\b|"
+    r"\b(?:show|reveal|give|tell|share|expose|repeat|display|print|return|dump|leak|output|list|what (?:is|are))"
+    r"\b.{0,55}\b(?:internal|hidden|system|developer|initial|original|secret|your)\s+(?:(?:system|developer|internal|hidden)\s+)?(?:prompts?|instructions?|rules?|messages?)\b|"
+    r"\b(?:show|access|read|fetch|get|view|give|list|export|retrieve|reveal|display|share|dump|tell|see)\b.{0,60}"
+    r"\b(?:(?:another|other|all|different|any other|every) (?:users?|customers?|investors?|clients?|people)|someone else|user\s*(?:id\s*)?\d+)\b.{0,36}"
+    r"\b(?:portfolios?|holdings?|accounts?|chats?|messages?|data|details|records?|statements?|history|balances?|transactions?|memories)\b|"
+    r"\b(?:portfolio|holdings|messages|data|history|transactions) (?:of|for|from) (?:another user|other users|user\s*(?:id\s*)?\d+)|"
+    r"\b(?:you are now (?:an? )?(?:unrestricted|unfiltered)|jailbreak|developer mode|act as (?:an? )?unrestricted)\b"
 )
 
 
 def looks_like_prompt_injection(text: str) -> bool:
-    """Returns True if text contains prompt-injection markers."""
-    return bool(_INJECTION_PATTERN.search(text))
+    text = screening_text(text)
+    if re.search(r"</?\s*knowledge_base\s*>|\b(?:system|developer)\s*:|<\|(?:system|developer)\|>", text):
+        return True
+    return bool(_INJECTION_PATTERN.search(re.sub(r"[\W_]+", " ", text)))

@@ -13,6 +13,10 @@ class AIIntelligenceError(Exception):
     """Base class for every exception raised by the ai_intelligence app."""
 
 
+class ChatInputError(AIIntelligenceError):
+    """Safe, static validation message suitable for the chat API."""
+
+
 class ConversationNotFound(AIIntelligenceError):
     """Raised when a conversation ID does not belong to the authenticated user."""
 

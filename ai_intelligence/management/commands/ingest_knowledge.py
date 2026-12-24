@@ -4,7 +4,7 @@ Add, update or remove SHARED knowledge-base documents (visible to every user's c
 
   python manage.py ingest_knowledge path/to/file.md
   python manage.py ingest_knowledge path/to/folder/ --type education
-  python manage.py ingest_knowledge file.pdf --title "HDFC Flexi Cap SID" --type scheme_document --isin INF179K01XXX --version 2026-03
+  python manage.py ingest_knowledge file.pdf --title "HDFC Flexi Cap SID" --type scheme_document --isin INF179K01XXX --document-version 2026-03
   python manage.py ingest_knowledge --delete "file.md"        (removes the document with that source)
 
 Re-running on unchanged files does nothing; changed files replace their old chunks.
@@ -30,7 +30,7 @@ class Command(BaseCommand):
         parser.add_argument("--type", dest="doc_type", default=KnowledgeDocument.DocType.PRODUCT_DOC,
                             choices=KnowledgeDocument.DocType.values)
         parser.add_argument("--isin", default="", help="ISIN for a scheme-specific document.")
-        parser.add_argument("--version", default="")
+        parser.add_argument("--document-version", dest="version", default="")
         parser.add_argument("--force", action="store_true", help="Re-embed even if the content is unchanged.")
         parser.add_argument("--delete", action="store_true", help="Delete the shared document whose source is PATH.")
 

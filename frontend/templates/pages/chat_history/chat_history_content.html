@@ -1,0 +1,339 @@
+<div id="chatHistoryRoot" class="container-fluid py-3" data-page="chatHistory">
+    <div class="d-flex flex-column flex-sm-row justify-content-between align-items-sm-center gap-3 mb-4">
+        <div>
+            <div class="d-flex align-items-center gap-2 mb-1">
+                <i class="bi bi-clock-history text-info fs-4"></i>
+                <h2 class="h4 text-light fw-bold mb-0">Chat History</h2>
+            </div>
+            <p class="text-secondary mb-0">Browse your saved conversations with Fundlense AI.</p>
+        </div>
+        <a href="{% url 'fundlense_ai' %}" class="btn btn-info text-dark fw-semibold rounded-pill px-3"
+           hx-get="{% url 'fundlense_ai' %}" hx-target="#main-content" hx-push-url="true">
+            <i class="bi bi-plus-lg me-1"></i> New chat
+        </a>
+    </div>
+
+    <div class="row g-3 chat-history-layout">
+        <section class="col-xl-4" aria-label="Saved conversations">
+            <div class="chat-history-panel h-100">
+                <form id="chatHistorySearchForm" class="d-flex gap-2 mb-3">
+                    <label class="visually-hidden" for="chatHistorySearch">Search conversations</label>
+                    <input id="chatHistorySearch" class="form-control bg-dark text-light border-secondary"
+                           type="search" maxlength="100" placeholder="Search conversations">
+                    <button class="btn btn-outline-info" type="submit" aria-label="Search">
+                        <i class="bi bi-search"></i>
+                    </button>
+                </form>
+
+                <div id="chatHistoryList" class="chat-history-list" aria-live="polite">
+                    <p class="text-secondary small mb-0">Loading conversations...</p>
+                </div>
+                <div class="d-flex align-items-center justify-content-between border-top border-secondary border-opacity-25 pt-3 mt-3">
+                    <button id="chatHistoryPrevious" type="button" class="btn btn-sm btn-outline-secondary" disabled>
+                        <i class="bi bi-chevron-left"></i> Previous
+                    </button>
+                    <span id="chatHistoryPageLabel" class="text-secondary small">Page 1</span>
+                    <button id="chatHistoryNext" type="button" class="btn btn-sm btn-outline-secondary" disabled>
+                        Next <i class="bi bi-chevron-right"></i>
+                    </button>
+                </div>
+            </div>
+        </section>
+
+        <section class="col-xl-8" aria-label="Conversation messages">
+            <div class="chat-history-panel chat-history-transcript h-100">
+                <div id="chatHistoryConversationHeading" class="border-bottom border-secondary border-opacity-25 pb-3 mb-3">
+                    <h3 class="h5 text-light mb-1">Select a conversation</h3>
+                    <p class="text-secondary small mb-0">Your saved messages will appear here.</p>
+                </div>
+                <div id="chatHistoryMessages" class="chat-history-messages" aria-live="polite">
+                    <div class="text-center text-secondary py-5">
+                        <i class="bi bi-chat-square-text fs-2 d-block mb-2"></i>
+                        Choose a conversation to view its messages.
+                    </div>
+                </div>
+                <div id="chatHistoryOlderControls" class="text-center pt-3 d-none">
+                    <button id="chatHistoryOlderButton" type="button" class="btn btn-sm btn-outline-info">
+                        Load older messages
+                    </button>
+                </div>
+            </div>
+        </section>
+    </div>
+</div>
+
+<style>
+    .chat-history-panel {
+        padding: 1.15rem;
+        background: rgba(15, 23, 42, 0.78);
+        border: 1px solid rgba(148, 163, 184, 0.2);
+        border-radius: 1rem;
+    }
+    .chat-history-list {
+        display: flex;
+        flex-direction: column;
+        gap: 0.5rem;
+        min-height: 240px;
+    }
+    .chat-history-item {
+        width: 100%;
+        padding: 0.8rem;
+        color: #e2e8f0;
+        text-align: left;
+        background: transparent;
+        border: 1px solid transparent;
+        border-radius: 0.75rem;
+    }
+    .chat-history-item:hover,
+    .chat-history-item.active {
+        background: rgba(6, 182, 212, 0.09);
+        border-color: rgba(6, 182, 212, 0.35);
+    }
+    .chat-history-transcript {
+        min-height: 520px;
+        display: flex;
+        flex-direction: column;
+    }
+    .chat-history-messages {
+        flex: 1;
+        overflow-y: auto;
+        max-height: calc(100vh - 300px);
+        min-height: 300px;
+        padding: 0.25rem;
+    }
+    .chat-history-message {
+        max-width: 88%;
+        padding: 0.8rem 1rem;
+        margin-bottom: 0.85rem;
+        border-radius: 1rem;
+        white-space: pre-wrap;
+        overflow-wrap: anywhere;
+    }
+    .chat-history-message.user {
+        margin-left: auto;
+        color: #f0f9ff;
+        background: #0e3340;
+        border: 1px solid rgba(34, 211, 238, 0.35);
+    }
+    .chat-history-message.assistant {
+        margin-right: auto;
+        color: #e2e8f0;
+        background: rgba(30, 41, 59, 0.8);
+        border: 1px solid rgba(148, 163, 184, 0.2);
+    }
+    @media (max-width: 1199.98px) {
+        .chat-history-messages { max-height: 55vh; }
+    }
+</style>
+
+<script>
+    window.Fundlense = window.Fundlense || {};
+    window.Fundlense.chatHistory = {
+        page: 1,
+        totalPages: 1,
+        query: '',
+        conversations: [],
+        selectedConversationId: null,
+        beforeSequence: null,
+        hasMore: false,
+
+        init: function () {
+            const root = document.getElementById('chatHistoryRoot');
+            if (!root || root.dataset.initialized === 'true') return;
+            root.dataset.initialized = 'true';
+            this.page = 1;
+            this.totalPages = 1;
+            this.query = '';
+            this.conversations = [];
+            this.selectedConversationId = null;
+            this.beforeSequence = null;
+            this.hasMore = false;
+
+            document.getElementById('chatHistorySearchForm').addEventListener('submit', event => {
+                event.preventDefault();
+                this.query = document.getElementById('chatHistorySearch').value.trim();
+                this.page = 1;
+                this.loadConversations();
+            });
+            document.getElementById('chatHistoryPrevious').addEventListener('click', () => {
+                if (this.page > 1) {
+                    this.page--;
+                    this.loadConversations();
+                }
+            });
+            document.getElementById('chatHistoryNext').addEventListener('click', () => {
+                if (this.page < this.totalPages) {
+                    this.page++;
+                    this.loadConversations();
+                }
+            });
+            document.getElementById('chatHistoryOlderButton').addEventListener('click', () => this.loadOlderMessages());
+            this.loadConversations();
+        },
+
+        loadConversations: async function () {
+            const list = document.getElementById('chatHistoryList');
+            if (!list) return;
+            list.replaceChildren(this.messageNode('Loading conversations...', 'text-secondary small'));
+            const params = new URLSearchParams({
+                page_no: String(this.page),
+                page_size: '20',
+                q: this.query
+            });
+            try {
+                const response = await secureFetch(`/ai/api/v1/conversations/?${params.toString()}`);
+                if (!response) return;
+                if (response.st !== 200 || !Array.isArray(response.data)) {
+                    throw new Error(response.msg || 'Unable to load conversations.');
+                }
+                this.totalPages = response.pagination ? Math.max(response.pagination.total_page, 1) : 1;
+                this.renderConversations(response.data);
+                this.updatePagination();
+            } catch (error) {
+                console.error('[Chat History] Conversation list error:', error);
+                list.replaceChildren(this.messageNode('Unable to load chat history. Please try again.', 'text-danger small'));
+            }
+        },
+
+        renderConversations: function (conversations) {
+            const list = document.getElementById('chatHistoryList');
+            list.replaceChildren();
+            this.conversations = conversations;
+            if (!conversations.length) {
+                list.appendChild(this.messageNode('No saved conversations found.', 'text-secondary small'));
+                return;
+            }
+            conversations.forEach(conversation => {
+                const button = document.createElement('button');
+                button.type = 'button';
+                button.className = 'chat-history-item' +
+                    (String(conversation.id) === String(this.selectedConversationId) ? ' active' : '');
+                button.setAttribute('aria-pressed', String(String(conversation.id) === String(this.selectedConversationId)));
+
+                const title = document.createElement('span');
+                title.className = 'd-block fw-semibold text-truncate';
+                title.textContent = conversation.title || 'New conversation';
+                const details = document.createElement('span');
+                details.className = 'd-flex justify-content-between gap-2 text-secondary small mt-1';
+                const count = document.createElement('span');
+                count.textContent = `${conversation.message_count} messages`;
+                const date = document.createElement('span');
+                date.textContent = this.formatDate(conversation.last_message_at || conversation.created_at);
+                details.append(count, date);
+                button.append(title, details);
+                button.addEventListener('click', () => this.selectConversation(conversation));
+                list.appendChild(button);
+            });
+        },
+
+        selectConversation: async function (conversation) {
+            this.selectedConversationId = conversation.id;
+            this.beforeSequence = null;
+            this.hasMore = false;
+            this.renderConversations(this.conversations);
+            const heading = document.getElementById('chatHistoryConversationHeading');
+            heading.replaceChildren();
+            const title = document.createElement('h3');
+            title.className = 'h5 text-light mb-1';
+            title.textContent = conversation.title || 'New conversation';
+            const details = document.createElement('p');
+            details.className = 'text-secondary small mb-0';
+            details.textContent = `${conversation.message_count} messages · ${this.formatDate(conversation.last_message_at || conversation.created_at)}`;
+            heading.append(title, details);
+            document.getElementById('chatHistoryMessages').replaceChildren(
+                this.messageNode('Loading messages...', 'text-secondary small')
+            );
+            document.getElementById('chatHistoryOlderControls').classList.add('d-none');
+            await this.fetchMessages(false);
+        },
+
+        fetchMessages: async function (older) {
+            const messagesEl = document.getElementById('chatHistoryMessages');
+            if (!messagesEl || !this.selectedConversationId) return;
+            const params = new URLSearchParams({limit: '100'});
+            if (older && this.beforeSequence) params.set('before', String(this.beforeSequence));
+            const requestConversationId = this.selectedConversationId;
+            try {
+                const response = await secureFetch(
+                    `/ai/api/v1/conversations/${encodeURIComponent(requestConversationId)}/messages/?${params.toString()}`
+                );
+                if (!response) return;
+                if (response.st !== 200 || !response.data || !Array.isArray(response.data.messages)) {
+                    throw new Error(response.msg || 'Unable to load conversation messages.');
+                }
+                if (String(requestConversationId) !== String(this.selectedConversationId)) return;
+                const priorHeight = messagesEl.scrollHeight;
+                const priorTop = messagesEl.scrollTop;
+                const messageNodes = response.data.messages.map(message => this.renderMessage(message));
+                if (older) {
+                    messagesEl.prepend(...messageNodes);
+                    messagesEl.scrollTop = messagesEl.scrollHeight - priorHeight + priorTop;
+                } else {
+                    messagesEl.replaceChildren(...messageNodes);
+                    if (!messageNodes.length) {
+                        messagesEl.appendChild(this.messageNode('This conversation has no messages.', 'text-secondary small'));
+                    }
+                    messagesEl.scrollTop = messagesEl.scrollHeight;
+                }
+                this.hasMore = response.data.has_more;
+                this.beforeSequence = response.data.next_before;
+                document.getElementById('chatHistoryOlderControls').classList.toggle('d-none', !this.hasMore);
+            } catch (error) {
+                console.error('[Chat History] Message retrieval error:', error);
+                if (!older) {
+                    messagesEl.replaceChildren(
+                        this.messageNode('Unable to load this conversation. Please try again.', 'text-danger small')
+                    );
+                } else {
+                    window.alert('Unable to load older messages. Please try again.');
+                }
+            }
+        },
+
+        loadOlderMessages: function () {
+            if (this.hasMore) this.fetchMessages(true);
+        },
+
+        renderMessage: function (message) {
+            const bubble = document.createElement('article');
+            const isUser = message.role === 'user';
+            bubble.className = `chat-history-message ${isUser ? 'user' : 'assistant'}`;
+            const role = document.createElement('div');
+            role.className = `small fw-bold mb-1 ${isUser ? 'text-info' : 'text-secondary'}`;
+            role.textContent = isUser ? 'You' : 'Fundlense AI';
+            const content = document.createElement('div');
+            content.textContent = message.content || '';
+            const timestamp = document.createElement('div');
+            timestamp.className = 'small text-secondary mt-2';
+            timestamp.textContent = this.formatDate(message.created_at);
+            bubble.append(role, content, timestamp);
+            return bubble;
+        },
+
+        updatePagination: function () {
+            document.getElementById('chatHistoryPageLabel').textContent = `Page ${this.page} of ${this.totalPages}`;
+            document.getElementById('chatHistoryPrevious').disabled = this.page <= 1;
+            document.getElementById('chatHistoryNext').disabled = this.page >= this.totalPages;
+        },
+
+        messageNode: function (text, className) {
+            const element = document.createElement('p');
+            element.className = `${className} mb-0`;
+            element.textContent = text;
+            return element;
+        },
+
+        formatDate: function (value) {
+            const date = new Date(value);
+            if (Number.isNaN(date.getTime())) return '';
+            return date.toLocaleString('en-IN', {
+                day: '2-digit',
+                month: 'short',
+                year: 'numeric',
+                hour: '2-digit',
+                minute: '2-digit'
+            });
+        }
+    };
+    window.Fundlense.chatHistory.init();
+</script>

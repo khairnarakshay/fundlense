@@ -7,6 +7,7 @@ urlpatterns = [
     path('', views.home_page, name=''),
     path('dashboard', views.dashboard_view, name='dashboard'),
     path('fundlense_ai', views.fundlense_ai_view, name='fundlense_ai'),
+    path('chat-history', views.chat_history_view, name='chat_history'),
     path('logout', views.logout_user, name='logout'),
     path('statements', views.statements_view, name='statements'),
     path('transactions', views.statements_view, name='transactions'),

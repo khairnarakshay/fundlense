@@ -27,7 +27,7 @@ from ai_intelligence.memory.conversation_store import (
     list_messages_page,
     resolve_conversation,
 )
-from ai_intelligence.selectors import conversations_for_user, get_conversation
+from ai_intelligence.rag.selectors import conversations_for_user, get_conversation
 from ai_intelligence.serializers import (
     ChatRequestSerializer,
     ConversationSerializer,

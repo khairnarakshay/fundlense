@@ -24,11 +24,21 @@ def fundlense_ai_view(request):
     return render(request, "pages/fundlense_ai/fundlense_ai.html", {"active_nav": "fundlense_ai"})
 
 
+def chat_history_view(request):
+    """Saved AI conversations, with an HTMX fragment for sidebar navigation."""
+    if request.headers.get("HX-Request"):
+        return render(request, "pages/chat_history/chat_history_content.html")
+    return render(
+        request,
+        "pages/chat_history/chat_history.html",
+        {"active_nav": "chat_history"},
+    )
+
+
 def statements_view(request):
     # If HTMX triggers the request, return ONLY the inner form/table fragment
     if request.headers.get('HX-Request'):
         return render(request, "pages/statements/statements_content.html")
     # If visited directly via the browser URL, return the full page wrapper
     return render(request, "pages/statements/statements.html")
-
 

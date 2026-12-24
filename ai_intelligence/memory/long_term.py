@@ -25,7 +25,7 @@ from langchain_core.messages import HumanMessage, SystemMessage
 from pydantic import BaseModel, Field
 
 from ai_intelligence.conf import ai_flag, ai_int
-from ai_intelligence.domain.guardrails import looks_like_prompt_injection
+from ai_intelligence.domain.input_security import unsafe_context, validate_question
 from ai_intelligence.models import ChatConversation, UserMemory
 
 logger = logging.getLogger(__name__)
@@ -37,14 +37,6 @@ _WORTH_EXTRACTING = re.compile(
     r"i am saving|i'm saving|saving for|retire\w*|my horizon|years?\s+(from now|horizon)|long[- ]term|"
     r"short[- ]term|i prefer|my preference|risk (appetite|tolerance)|i am (conservative|aggressive)|"
     r"i'm (conservative|aggressive)|remember (that|this))\b", re.IGNORECASE)
-
-# Identifiers that must never be stored as "memory".
-_SENSITIVE = re.compile(
-    r"[A-Z]{5}\d{4}[A-Z]"            # PAN
-    r"|\b\d{9,}\b"                   # account / folio / phone style digit runs
-    r"|[\w.+-]+@[\w-]+\.[\w.-]+"     # e-mail
-    r"|\b(password|otp|pin)\b", re.IGNORECASE)
-
 
 class MemoryCandidate(BaseModel):
     category: str = Field(description="One of: goal, horizon, risk_preference, preference, other")
@@ -78,13 +70,14 @@ def validate_candidate(candidate: MemoryCandidate) -> str | None:
         return None
     if candidate.category not in UserMemory.Category.values:
         return None
-    if _SENSITIVE.search(content) or looks_like_prompt_injection(content):
+    if unsafe_context(content):
         return None
     return content
 
 
 def extract_and_store(user, conversation: ChatConversation | None, user_message: str, chat_model) -> int:
     """Returns the number of NEW memories stored. Callers treat any exception as non-fatal."""
+    user_message = validate_question(user_message)
     if not should_attempt_extraction(user_message):
         return 0
     result = chat_model.with_structured_output(MemoryCandidates).invoke(
@@ -115,4 +108,5 @@ def extract_and_store(user, conversation: ChatConversation | None, user_message:
 
 def memories_for_prompt(user) -> list[str]:
     """The user's newest memories, as short lines for the prompt (count from settings)."""
-    return [m.content for m in UserMemory.objects.filter(user=user)[: ai_int("AI_MEMORY_IN_PROMPT")]]
+    return [m.content for m in UserMemory.objects.filter(user=user)[: ai_int("AI_MEMORY_IN_PROMPT")]
+            if not unsafe_context(m.content)]

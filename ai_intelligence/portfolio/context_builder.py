@@ -18,7 +18,9 @@ from portfolio.services.api_services.holdings import cost_basis, get_current_hol
 
 
 def _snapshot_holding(h) -> HoldingSnapshot:
-    value = live_market_value(h) or market_value(h) or 0
+    live = live_market_value(h)
+    recorded = market_value(h)
+    value = live or recorded or 0
     cost = cost_basis(h)
     scheme = h.scheme if h.scheme_id else None
     return_stat = getattr(scheme, "return_stat", None) if scheme else None
@@ -44,6 +46,10 @@ def _snapshot_holding(h) -> HoldingSnapshot:
         market_value=float(value),
         cost_basis=float(cost) if cost is not None else None,
         is_scheme_resolved=bool(h.scheme_id),
+        live_value_available=bool(
+            scheme and scheme.current_nav is not None and units is not None
+            and value == recorded and (live is None or live == value)
+        ),
         nav_date=scheme.current_nav_date if scheme else None,
         expense_ratio=float(portfolio_stat.expense_ratio) if portfolio_stat and portfolio_stat.expense_ratio is not None else None,
         ret_1y=return_stat.ret_1y if return_stat else None,

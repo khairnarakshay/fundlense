@@ -40,6 +40,7 @@ class HoldingSnapshot(BaseModel):
     market_value: float
     cost_basis: float | None = None
     is_scheme_resolved: bool
+    live_value_available: bool | None = None
     nav_date: Any = None             # date | None - left as Any to avoid a hard date import here
     expense_ratio: float | None = None
     ret_1y: float | None = None

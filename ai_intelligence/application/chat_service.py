@@ -1,15 +1,10 @@
 # ai_intelligence/application/chat_service.py
 """
-Phase 4: single-turn portfolio-aware chat. No conversation persistence yet -
-that's Phase 6. Every call is grounded fresh in the user's CURRENT
-PortfolioAnalysisResult (Phase 3).
+Ground chat in fresh analysis and validate the answer before the view stores it.
 
 Uses LangChain's own message types (SystemMessage/HumanMessage) and chat
 model interface (.invoke()) directly - no parallel custom LLM abstraction.
-The only thing this app adds on top of LangChain is: (1) building the
-grounding context from verified portfolio data, and (2) translating whatever
-LangChain/the underlying provider raises into OUR domain exceptions, so
-views.py can map failures to specific HTTP status codes consistently.
+Provider failures map to domain exceptions for consistent HTTP responses.
 """
 from __future__ import annotations
 
@@ -32,7 +27,9 @@ from ai_intelligence.conf import ai_int
 from ai_intelligence.memory.context_window import build_history
 from ai_intelligence.portfolio.analysis_engine import analyze_portfolio
 from ai_intelligence.portfolio.context_builder import build_portfolio_snapshot
-from ai_intelligence.prompts.system import BASE_SYSTEM_PROMPT, build_grounding_context
+from ai_intelligence.prompts.system import chat_grounding
+from ai_intelligence.domain.financial_facts import build_facts
+from ai_intelligence.application.chat_response_validator import validated_answer
 from ai_intelligence.rag.context import format_knowledge_context
 from ai_intelligence.rag.retrieval import retrieve_knowledge
 
@@ -53,7 +50,9 @@ def ask_portfolio_question(user, question: str, chat_model=None, conversation=No
     snapshot = build_portfolio_snapshot(user)
     analysis = analyze_portfolio(snapshot)
 
-    system_content = BASE_SYSTEM_PROMPT + "\n\n" + build_grounding_context(analysis)
+    facts = build_facts(analysis, snapshot)
+    chat_prompt = chat_grounding(analysis, facts)
+    system_content = chat_prompt
     citations: list[dict] = []
 
     try:
@@ -97,7 +96,7 @@ def ask_portfolio_question(user, question: str, chat_model=None, conversation=No
         raise LLMProviderError("Chat model call failed.") from None
 
     return {
-        "answer": ai_message.content,
+        "answer": validated_answer(ai_message, question, facts, citations, analysis.as_of.date(), chat_prompt),
         "as_of": analysis.as_of.isoformat(),
         "warnings": [w.message for w in analysis.warnings],
         "not_computed": analysis.not_computed,

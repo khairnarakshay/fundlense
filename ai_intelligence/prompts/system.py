@@ -15,6 +15,25 @@ BASE_SYSTEM_PROMPT = (
 )
 
 
+def chat_grounding(analysis, facts):
+    """Keep the report prompt independent of the chat output protocol."""
+    lines = [
+        BASE_SYSTEM_PROMPT,
+        "For personal figures output ONLY the relevant double-braced identifiers, "
+        "one per line, without labels or other text. Python renders complete statements. "
+        "Do not use values from history or knowledge as portfolio facts. "
+        "For education use plain general explanations without personal claims or figures.",
+        f"Analysis date {analysis.as_of.date()}. Available verified facts:",
+    ]
+    if not analysis.holdings_count:
+        lines.append("There are no holdings on record.")
+    for key, fact in facts.items():
+        lines.append("{{" + key + "}} " + fact.render() + f" (value {fact.value})")
+    lines.extend(_label(w.message) for w in analysis.warnings)
+    lines.extend("Unavailable: " + _label(item) for item in analysis.not_computed)
+    return "\n".join(lines)
+
+
 def _label(value: str) -> str:
     """Screen descriptive text only, leaving verified numeric fields intact."""
     return "[omitted]" if value and unsafe_context(value) else value

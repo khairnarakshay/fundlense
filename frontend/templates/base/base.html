@@ -16,11 +16,26 @@
     <!-- htmx for Seamless Django Swapping without Full Page Reloads -->
     <script src="https://unpkg.com/htmx.org@1.9.10"></script>
 
+
+        <!-- Global HTMX & Page Initialization Handler -->
+    <script>
+        document.body.addEventListener('htmx:load', function(evt) {
+            if (document.getElementById('transactionsTableBody') && typeof fetchTransactions === 'function') {
+                if (!window._transactionsLoaded) {
+                    window._transactionsLoaded = true;
+                    loadInvestedSchemesDropdown();
+                    fetchTransactions(1);
+                }
+            }
+        });
+    </script>
+
     <script src="{% static 'js/auth_guard.js' %}"></script>
     <script src="{% static 'js/secure_storage.js' %}"></script>
     <script src="{% static 'js/secureFetch.js' %}"></script>
     <script src="{% static 'js/alerts.js' %}"></script>
     <script src="{% static 'js/loader.js' %}"></script>
+    <script src="{% static 'js/pagination.js' %}"></script>
 
     {% block extra_head %}{% endblock %}
 
@@ -366,16 +381,49 @@
     <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js"></script>
 
     <!-- JavaScript to toggle active class on clicked sidebar links -->
-    <script>
-        document.addEventListener("DOMContentLoaded", function () {
-            const links = document.querySelectorAll(".nav-item-link");
-            links.forEach(link => {
-                link.addEventListener("click", function () {
-                    links.forEach(l => l.classList.remove("active"));
-                    this.classList.add("active");
-                });
+  <script>
+    // 1. Navigation Active Link Highlighting & Global Setup
+    document.addEventListener("DOMContentLoaded", function () {
+        if (typeof checkAuthOrRedirect === 'function') {
+            checkAuthOrRedirect();
+        }
+
+        // Navbar click state handler
+        const links = document.querySelectorAll(".nav-item-link");
+        links.forEach(link => {
+            link.addEventListener("click", function () {
+                links.forEach(l => l.classList.remove("active"));
+                this.classList.add("active");
             });
         });
-    </script>
+
+        // Run router on initial full page load
+        window.runFundlensePageController();
+    });
+
+    // 2. Global Namespace & Page Controller Router
+    window.Fundlense = window.Fundlense || {};
+
+    window.runFundlensePageController = function() {
+        setTimeout(() => {
+            const container = document.querySelector('[data-page]');
+            if (!container) return;
+
+            const pageName = container.getAttribute('data-page');
+            if (window.Fundlense[pageName] && typeof window.Fundlense[pageName].init === 'function') {
+                try {
+                    window.Fundlense[pageName].init();
+                } catch (err) {
+                    console.error(`[Fundlense Router] Error initializing ${pageName}:`, err);
+                }
+            }
+        }, 50);
+    };
+
+    // 3. Automatic trigger on every HTMX partial page swap
+    document.body.addEventListener('htmx:afterSwap', function(evt) {
+        window.runFundlensePageController();
+    });
+</script>
 </body>
 </html>

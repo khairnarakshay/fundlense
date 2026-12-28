@@ -42,3 +42,9 @@ def statements_view(request):
     # If visited directly via the browser URL, return the full page wrapper
     return render(request, "pages/statements/statements.html")
 
+def transactions_view(request):
+    # If HTMX triggers the request, return ONLY the inner form/table fragment
+    if request.headers.get('HX-Request'):
+        return render(request, "pages/transactions/transactions_content.html")
+    # If visited directly via the browser URL, return the full page wrapper
+    return render(request, "pages/transactions/transactions.html")

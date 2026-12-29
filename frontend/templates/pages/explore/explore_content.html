@@ -1,4 +1,3 @@
-{% load static %}
 <section data-page="explore" data-bs-theme="dark" class="text-light"
          data-list="{% url 'mf-scheme-list' %}" data-options="{% url 'mf-scheme-filter-options' %}?available_only=1">
     <h2 class="fw-bold"><i class="bi bi-compass text-info me-2"></i>Explore Funds</h2>
@@ -74,4 +73,139 @@
         </article>
     </template>
 </section>
-<script src="{% static 'js/explore.js' %}"></script>
+<script>
+window.Fundlense = window.Fundlense || {};
+window.Fundlense.explore = {init() {
+    const root = document.querySelector('[data-page="explore"]');
+    if (!root || root.exploreReady) return;
+    root.exploreReady = true;
+
+    const find = selector => root.querySelector(selector);
+    const form = find('form');
+    const fields = form.elements;
+    const results = find('[data-results]');
+    const status = find('[role="status"]');
+    const bottom = find('[data-bottom]');
+    const message = find('[data-message]');
+    const retry = find('[data-retry]');
+    let choices, page = 1, query = {}, requestId = 0, more = false;
+    const observer = new IntersectionObserver(entries => {
+        if (more && entries.some(entry => entry.isIntersecting)) load(page + 1);
+    }, {rootMargin: '300px'});
+    document.body.addEventListener('htmx:beforeCleanupElement', function cleanup(event) {
+        if (!event.detail.elt.contains(root)) return;
+        observer.disconnect();
+        requestId++;
+        document.body.removeEventListener('htmx:beforeCleanupElement', cleanup);
+    });
+
+    function populate(key, items) {
+        const select = fields.namedItem(key);
+        select.length = 1;
+        select.options[0].text = items.length ? 'All' : 'Unavailable';
+        for (const item of items) {
+            select.add(new Option(item.name ?? item.label, item.id ?? item.value));
+        }
+        select.disabled = !items.length;
+    }
+
+    function updateSubcategories() {
+        const id = fields.category.value;
+        populate('sub_category', choices.category
+            .filter(item => !id || String(item.id) === id)
+            .flatMap(item => item.sub_categories));
+    }
+
+    function card(fund) {
+        const node = find('template').content.cloneNode(true);
+        const set = (selector, value) => node.querySelector(selector).textContent = value;
+        const risk = choices.risk_level.find(item => item.value === fund.risk_level);
+        set('h3', fund.scheme_name);
+        set('[data-category]', fund.category || 'Unclassified');
+        set('[data-risk]', risk?.label || fund.risk_level || 'Risk unavailable');
+        set('[data-house]', [fund.fund_house, fund.amfi_code && 'AMFI ' + fund.amfi_code].filter(Boolean).join(' · '));
+        set('[data-nav]', fund.current_nav == null ? 'NAV unavailable' : 'NAV ₹' + fund.current_nav);
+        set('[data-date]', fund.current_nav_date ? 'As of ' + fund.current_nav_date : '');
+        for (const key of ['ret_1y', 'cagr_3y', 'cagr_5y']) {
+            const value = fund.returns?.[key];
+            const metric = node.querySelector('[data-' + key + ']');
+            metric.textContent = value == null ? '—' : Number(value).toFixed(2) + '%';
+            if (value > 0) metric.classList.add('text-success-emphasis');
+            if (value < 0) metric.classList.add('text-danger-emphasis');
+        }
+        return node;
+    }
+
+    async function load(number) {
+        const id = ++requestId;
+        observer.disconnect();
+        more = false;
+        page = number;
+        retry.hidden = true;
+        if (number === 1) {
+            results.replaceChildren();
+            status.textContent = '';
+        }
+        message.textContent = 'Loading funds…';
+        try {
+            if (!choices) {
+                const response = await secureFetch(root.dataset.options);
+                if (!response || id !== requestId) return;
+                for (const select of form.querySelectorAll('select:not([name="sub_category"])')) {
+                    populate(select.name, response.data[select.name]);
+                }
+                choices = response.data;
+                updateSubcategories();
+                find('fieldset').disabled = false;
+            }
+            const response = await secureFetch(root.dataset.list, 'POST', {...query, page_no: number, page_size: 20});
+            if (!response || id !== requestId) return;
+            const {total, total_page} = response.pagination;
+            results.append(...response.data.map(card));
+            status.textContent = total ? 'Showing ' + results.childElementCount + ' of ' +
+                total.toLocaleString('en-IN') + (total === 1 ? ' fund' : ' funds')
+                : 'No funds match. Change your search or reset the filters.';
+            more = number < total_page && response.data.length > 0;
+            if (more) observer.observe(bottom);
+            else if (number > 1) message.textContent = 'All matching funds loaded.';
+        } catch {
+            if (id !== requestId) return;
+            message.textContent = 'Could not load funds. Please try again.';
+            retry.hidden = false;
+        } finally {
+            if (id === requestId && message.textContent === 'Loading funds…') message.textContent = '';
+        }
+    }
+
+    function search() {
+        query = {};
+        for (const select of form.querySelectorAll('select')) {
+            if (!select.value) continue;
+            const numeric = ['category', 'sub_category', 'fund_house'].includes(select.name);
+            query[select.name] = [numeric ? Number(select.value) : select.value];
+        }
+        if (fields.is_sip_allowed.checked) query.is_sip_allowed = true;
+        find('[data-count]').textContent = Object.keys(query).length || '';
+        query.search = fields.search.value.trim();
+        load(1);
+    }
+
+    form.onsubmit = event => {
+        event.preventDefault();
+        search();
+    };
+    form.onchange = event => {
+        if (event.target === fields.search) return;
+        if (event.target === fields.category) updateSubcategories();
+        search();
+    };
+    find('[data-clear]').onclick = () => {
+        form.reset();
+        updateSubcategories();
+        search();
+    };
+    retry.onclick = () => load(page);
+    load(1);
+}};
+window.Fundlense.explore.init();
+</script>

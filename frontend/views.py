@@ -35,6 +35,11 @@ def chat_history_view(request):
     )
 
 
+def explore_view(request):
+    template = "explore_content.html" if request.headers.get("HX-Request") else "explore.html"
+    return render(request, f"pages/explore/{template}", {"active_nav": "explore"})
+
+
 def statements_view(request):
     # If HTMX triggers the request, return ONLY the inner form/table fragment
     if request.headers.get('HX-Request'):

@@ -1,0 +1,77 @@
+{% load static %}
+<section data-page="explore" data-bs-theme="dark" class="text-light"
+         data-list="{% url 'mf-scheme-list' %}" data-options="{% url 'mf-scheme-filter-options' %}?available_only=1">
+    <h2 class="fw-bold"><i class="bi bi-compass text-info me-2"></i>Explore Funds</h2>
+    <p class="text-secondary">Search mutual funds and compare their NAV, risk and historical returns.</p>
+    <form class="card rounded-4 p-3 mb-4">
+        <fieldset disabled>
+            <div class="d-flex flex-wrap gap-2">
+                <input class="form-control flex-fill w-auto" name="search" type="search"
+                       aria-label="Search funds" placeholder="Fund name, scheme or AMFI code">
+                <button class="btn btn-outline-light" type="button" data-bs-toggle="collapse"
+                        data-bs-target="#fundFilters" aria-expanded="true" aria-controls="fundFilters">
+                    <i class="bi bi-sliders me-1"></i>Filters <span class="badge text-bg-info" data-count></span>
+                </button>
+                <button type="submit" class="btn btn-info fw-semibold">Search</button>
+                <button type="button" class="btn btn-link text-light" data-clear>Reset</button>
+            </div>
+            <div class="collapse show" id="fundFilters">
+                <div class="row g-3 pt-2">
+                    <label class="col-sm-6 col-xl-3 small">Fund house
+                        <select class="form-select mt-1" name="fund_house"><option value="">All</option></select>
+                    </label>
+                    <label class="col-sm-6 col-xl-3 small">Fund type
+                        <select class="form-select mt-1" name="fund_type"><option value="">All</option></select>
+                    </label>
+                    <label class="col-sm-6 col-xl-3 small">Category
+                        <select class="form-select mt-1" name="category"><option value="">All</option></select>
+                    </label>
+                    <label class="col-sm-6 col-xl-3 small">Subcategory
+                        <select class="form-select mt-1" name="sub_category"><option value="">All</option></select>
+                    </label>
+                    <label class="col-sm-6 col-xl-3 small">Risk level
+                        <select class="form-select mt-1" name="risk_level"><option value="">All</option></select>
+                    </label>
+                    <label class="col-sm-6 col-xl-3 small">Plan
+                        <select class="form-select mt-1" name="plans"><option value="">All</option></select>
+                    </label>
+                    <label class="col-sm-6 col-xl-3 small">Option
+                        <select class="form-select mt-1" name="option"><option value="">All</option></select>
+                    </label>
+                    <div class="col-sm-6 col-xl-3 d-flex align-items-end">
+                        <label class="form-check mb-2">
+                            <input class="form-check-input" type="checkbox" name="is_sip_allowed"> SIP available
+                        </label>
+                    </div>
+                </div>
+            </div>
+        </fieldset>
+    </form>
+    <p role="status" class="small"></p>
+    <div class="row row-cols-1 row-cols-lg-2 row-cols-xxl-3 g-3" data-results></div>
+    <div class="text-center py-3" data-bottom>
+        <span aria-live="polite" class="small" data-message></span>
+        <button class="btn btn-sm btn-outline-info" data-retry hidden>Retry</button>
+    </div>
+    <template>
+        <article class="col">
+            <div class="card h-100 rounded-4 p-3">
+                <div class="d-flex justify-content-between align-items-start flex-wrap gap-2 mb-2">
+                    <small class="text-info text-break" data-category></small>
+                    <span class="badge rounded-pill text-bg-secondary" data-risk></span>
+                </div>
+                <h3 class="fs-6 fw-bold text-break"></h3>
+                <small class="text-body-secondary mb-3 text-break" data-house></small>
+                <div class="mt-auto border-top pt-3 d-flex flex-wrap justify-content-between gap-2 small">
+                    <span data-nav></span><span class="text-body-secondary" data-date></span>
+                </div>
+                <div class="row text-center mt-3 small">
+                    <div class="col">1Y return<strong class="d-block" data-ret_1y></strong></div>
+                    <div class="col border-start">3Y CAGR<strong class="d-block" data-cagr_3y></strong></div>
+                    <div class="col border-start">5Y CAGR<strong class="d-block" data-cagr_5y></strong></div>
+                </div>
+            </div>
+        </article>
+    </template>
+</section>
+<script src="{% static 'js/explore.js' %}"></script>

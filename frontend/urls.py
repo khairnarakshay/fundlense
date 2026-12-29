@@ -11,7 +11,7 @@ urlpatterns = [
     path('logout', views.logout_user, name='logout'),
     path('statements', views.statements_view, name='statements'),
     path('transactions', views.transactions_view, name='transactions'),
-    path('explore', views.statements_view, name='explore'),
+    path('explore', views.explore_view, name='explore'),
 
     path('compare', views.statements_view, name='compare'),
 

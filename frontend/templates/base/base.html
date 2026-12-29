@@ -242,7 +242,7 @@
                 <li>
                     <!-- htmx attributes load content into #main-content without refreshing sidebar -->
                     <a href="{% url 'dashboard' %}"
-                       class="nav-item-link{% if active_nav != 'fundlense_ai' and active_nav != 'chat_history' %} active{% endif %}"
+                       class="nav-item-link{% if not active_nav %} active{% endif %}"
                        hx-get="{% url 'dashboard' %}"
                        hx-target="#main-content"
                        hx-push-url="true">
@@ -269,7 +269,7 @@
 
                 <li>
                     <a href="{% url 'explore' %}"
-                       class="nav-item-link"
+                       class="nav-item-link{% if active_nav == 'explore' %} active{% endif %}"
                        hx-get="{% url 'explore' %}"
                        hx-target="#main-content"
                        hx-push-url="true">

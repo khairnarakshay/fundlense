@@ -198,6 +198,7 @@
 
             if (res.ok && data && data.st === 200) {
                 if (typeof showAlert === 'function') showAlert(data.msg || "Login successful!", 'success', 'authAlertBox');
+                sessionStorage.setItem("user_email", data.data?.email?.trim() || "");
                 sessionStorage.setItem("is_logged_in", "true");
                 setTimeout(() => window.location.href = "/dashboard", 800);
             } else {

@@ -355,10 +355,10 @@
 
         <!-- User Profile Footer -->
         <div class="user-profile-footer">
-            <div class="d-flex align-items-center gap-2">
-                <div class="user-avatar">AK</div>
-                <div style="line-height: 1.2;">
-                    <span class="fw-bold text-light d-block small">Akshay K.</span>
+            <div class="d-flex align-items-center gap-2 overflow-hidden me-2">
+                <div class="user-avatar flex-shrink-0" id="sidebarAvatar">U</div>
+                <div style="line-height: 1.2; min-width: 0;">
+                    <span id="sidebarEmail" class="fw-bold text-light d-block small text-truncate">User</span>
                     <small class="text-muted" style="font-size: 0.7rem;">Pro Member</small>
                 </div>
             </div>
@@ -387,6 +387,12 @@
         if (typeof checkAuthOrRedirect === 'function') {
             checkAuthOrRedirect();
         }
+
+        const email = sessionStorage.getItem("user_email") || "User";
+        const label = document.getElementById("sidebarEmail");
+        label.textContent = email;
+        label.title = email;
+        document.getElementById("sidebarAvatar").textContent = email[0].toUpperCase();
 
         // Navbar click state handler
         const links = document.querySelectorAll(".nav-item-link");

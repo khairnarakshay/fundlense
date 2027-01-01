@@ -2,12 +2,13 @@
 import logging
 from collections import defaultdict
 from datetime import timedelta
+from decimal import Decimal
 
-from django.db.models import Count, Sum
+from django.db.models import Count, Max, Sum
 from rest_framework.permissions import IsAuthenticated
 from rest_framework.views import APIView
 from django.utils import timezone
-from cas_parser.models import CASStatement, CASTransaction, CASSchemeHolding
+from cas_parser.models import CASStatement, CASTransaction
 from cas_parser.services.get_invested_schems import get_invested_schemes
 from portfolio.services.api_services.value_history import get_portfolio_history, get_invested_series, _parse_period, \
     get_value_series
@@ -105,6 +106,8 @@ def _compute_xirr(cashflows):
         return None  # XIRR undefined without both directions
 
     cashflows = sorted(cashflows, key=lambda x: x[0])
+    if cashflows[0][0] == cashflows[-1][0]:
+        return None
 
     low, high = -0.9999, 1.0
     f_low = _xnpv(low, cashflows)
@@ -158,74 +161,51 @@ def get_portfolio_xirr(user, current_value):
 # SIP detection
 # ===========================================================================
 def get_sip_summary(user):
-    """
-    Detect active SIPs from recurring purchase patterns.
-
-    An "active SIP" per holding is defined as:
-      • ≥ 2 purchase-like transactions in the last 120 days,
-      • spanning ≥ 2 distinct year-months (proves a recurring pattern),
-      • whose latest transaction is within 45 days (proves still active).
-
-    Because CAS doesn't always tag transactions as "SIP" explicitly, the
-    detection is pattern-based.  A lumpsum spread over a few months could
-    theoretically be misread — but the 3-month lookback + distinct-month
-    requirement is a reasonable balance.
-
-    Returns (monthly_sip_total, active_sip_funds):
-      • monthly_sip_total  — sum of average transaction amounts across
-                             every active SIP holding.
-      • active_sip_funds   — count of DISTINCT schemes (not holdings) with
-                             an active SIP, so the same scheme held under
-                             multiple folios is counted once.
-    """
-    today = timezone.now().date()
-    lookback_start = today - timedelta(days=120)
-
-    by_holding = defaultdict(list)
+    """Estimate monthly SIPs from the latest 120 days of statement coverage."""
+    statuses = CASStatement.ProcessingStatus
+    latest = CASStatement.objects.filter(
+        user=user, processing_status__in=[statuses.COMPLETED, statuses.PARTIAL],
+    ).aggregate(end=Max("statement_to"))["end"]
+    today = timezone.localdate()
+    as_of = min(latest or today, today)
+    payments = defaultdict(list)
     for tx in _iter_user_transactions(
         user,
-        transaction_date__gte=lookback_start,
+        transaction_date__range=(as_of - timedelta(days=119), as_of),
         units__gt=0,
     ):
-        # Exclude non-purchase rows that can carry positive units
-        text = f"{(tx.transaction_type or '').lower()} {(tx.description or '').lower()}"
-        if any(k in text for k in ("reinvest", "dividend", "idcw", "stamp", "reversal")):
+        if not tx.amount:
             continue
-        if not tx.amount or float(tx.amount) <= 0:
+        text = f"{tx.transaction_type} {tx.description}".lower()
+        if any(word in text for word in (
+            "reinvest", "dividend", "idcw", "stamp", "reversal", "rejection",
+            "switch", "stp", "gift", "segregation", "lumpsum", "lump sum",
+        )):
             continue
-        by_holding[tx.holding_id].append(tx)
+        holding = tx.holding
+        folio = holding.folio
+        fund = holding.isin or holding.scheme_id or (folio.amc_name, holding.scheme_name)
+        # Each upload creates new holding IDs for the same folio and scheme.
+        # Untagged purchases need a repeated amount to indicate a recurring plan.
+        tagged = any(word in text for word in ("sip", "systematic", "instalment", "installment"))
+        amount = abs(tx.amount)
+        key = (folio.amc_name, folio.folio_number, fund, None if tagged else amount)
+        payments[key].append((tx.transaction_date, amount))
 
-    active_holding_amounts = {}    # holding_id → avg monthly amount
-    for holding_id, txs in by_holding.items():
-        if len(txs) < 2:
-            continue
-        latest = max(t.transaction_date for t in txs)
-        if (today - latest).days > 45:
-            continue
-        months = {(t.transaction_date.year, t.transaction_date.month) for t in txs}
-        if len(months) < 2:
-            continue
-        amounts = [float(t.amount) for t in txs]
-        active_holding_amounts[holding_id] = sum(amounts) / len(amounts)
-
-    monthly_sip_total = round(sum(active_holding_amounts.values()), 2)
-
-    if not active_holding_amounts:
-        return monthly_sip_total, 0
-
-    # Dedupe to distinct schemes for the count
+    total = Decimal("0")
     active_funds = set()
-    for holding_id, scheme_id, isin in (
-        CASSchemeHolding.objects
-        .filter(id__in=active_holding_amounts.keys())
-        .values_list("id", "scheme_id", "isin")
-    ):
-        if scheme_id:
-            active_funds.add(("scheme", scheme_id))
-        else:
-            active_funds.add(("isin", isin or f"holding:{holding_id}"))
+    for (_, _, fund, recurring_amount), rows in payments.items():
+        if max(day for day, _ in rows) < as_of - timedelta(days=45):
+            continue
+        monthly = defaultdict(Decimal)
+        for day, amount in rows:
+            monthly[(day.year, day.month)] += amount
+        if recurring_amount is not None and len(monthly) < 2:
+            continue
+        total += sum(monthly.values()) / len(monthly)
+        active_funds.add(fund)
 
-    return monthly_sip_total, len(active_funds)
+    return float(round(total, 2)), len(active_funds)
 
 
 # ===========================================================================
@@ -233,7 +213,7 @@ def get_sip_summary(user):
 # ===========================================================================
 class PortfolioSummaryAPIView(APIView):
     """
-    GET /api/portfolio/summary/
+    GET /portfolio/v1/summary/
     Powers the top-left value/invested/gain/holdings/expense-ratio cards.
 
     real_xirr
@@ -254,11 +234,19 @@ class PortfolioSummaryAPIView(APIView):
         try:
             holdings = get_current_holdings(request.user)
             total_value = total_cost = total_live_value = 0.0
+            terminal_value = 0.0
+            fully_valued = True
             expense_weighted, expense_weight_base = 0.0, 0.0
 
             for h in holdings:
-                value = float(market_value(h) or 0)
-                live_value = float(live_market_value(h) or 0)   # fresh ISIN-resolved, today's NAV
+                stored = market_value(h)
+                live = live_market_value(h)
+                value = float(stored or 0)
+                live_value = float(live or 0)
+                # A partial live total would treat unresolved holdings as losses.
+                if live is None and stored is None:
+                    fully_valued = False
+                terminal_value += live_value if live is not None else value
                 cost = float(cost_basis(h) or 0)
                 total_value += value
                 total_live_value += live_value
@@ -276,13 +264,10 @@ class PortfolioSummaryAPIView(APIView):
 
             expense_ratio = (expense_weighted / expense_weight_base) if expense_weight_base else None
 
-            # ---- NEW: XIRR against live value (fallback to stored value) ----
-            terminal_value = total_live_value or total_value
-            real_xirr = get_portfolio_xirr(request.user, terminal_value)
+            real_xirr = get_portfolio_xirr(request.user, terminal_value) if fully_valued else None
 
             # ---- NEW: SIP summary ------------------------------------------
             monthly_sip_total, active_sip_funds = get_sip_summary(request.user)
-            print(f"Monthly SIP Total: {monthly_sip_total}, Active SIP Funds: {active_sip_funds}")
             now = timezone.now()
             data = {
                 "portfolio_value": round(total_value, 2),

@@ -33,13 +33,9 @@ def get_current_holdings(user, include_zero_units=False):
                            "scheme__fund_master__category", "scheme__portfolio_stat",
                            "scheme__return_stat")
            .order_by("-folio__statement__statement_to", "-folio__statement__created_at"))
-    print("row")
     latest_by_key = {}
     for h in rows:
-        print("h",h)
         key = _holding_key(h)
-        print("key",key)
-        print("latest_by_key",latest_by_key)
         if key not in latest_by_key:          # first seen per key = latest, given the ordering above
             latest_by_key[key] = h
 

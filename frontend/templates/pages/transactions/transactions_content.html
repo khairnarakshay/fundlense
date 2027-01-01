@@ -166,11 +166,7 @@
             const selectEl = document.getElementById('filterSchemeId');
             if (!selectEl) return;
             try {
-                let result = await secureFetch('/portfolio/v1/invested-schemes/', 'POST', {});
-                if (!result || result.st !== 200) {
-                    result = await secureFetch('/cas_parser/v1/portfolio/invested-schemes/', 'POST', {});
-                }
-
+                const result = await secureFetch('/portfolio/v1/invested-schemes/', 'POST', {});
                 if (result && result.st === 200 && result.data && result.data.invested_schemes) {
                     selectEl.innerHTML = '<option value="">All Schemes</option>';
                     result.data.invested_schemes.forEach(scheme => {
@@ -233,7 +229,7 @@
             }
 
             try {
-                const result = await secureFetch('/cas_parser/v1/transactions/', 'POST', payload);
+                const result = await secureFetch('/portfolio/v1/transactions/', 'POST', payload);
 
                 if (result && result.st === 200 && result.data) {
                     const txnData = result.data;

@@ -47,7 +47,7 @@
         <div class="col-6 col-md-4 col-xl-2">
             <div class="card bg-dark bg-opacity-75 border border-secondary border-opacity-25 p-3 rounded-4 h-100">
                 <span class="text-secondary small fw-bold text-uppercase">REAL XIRR</span>
-                <h4 class="fw-extrabold mt-1 mb-0" id="kpiXirr">0.00%</h4>
+                <h4 class="fw-extrabold mt-1 mb-0" id="kpiXirr">—</h4>
                 <small class="text-secondary">Annualized return</small>
             </div>
         </div>
@@ -182,7 +182,7 @@
 
         fetchSummaryData: async function() {
             try {
-                const result = await secureFetch('/cas_parser/v1/summary/', 'GET');
+                const result = await secureFetch('/portfolio/v1/summary/', 'GET');
                 if (result && result.st === 200 && result.data) {
                     const d = result.data;
                     const invEl = document.getElementById('kpiInvested');
@@ -205,10 +205,12 @@
                     }
 
                     const xirrEl = document.getElementById('kpiXirr');
-                    const xirrVal = d.real_xirr || 0;
+                    const xirrVal = d.real_xirr;
                     if (xirrEl) {
-                        xirrEl.textContent = `${xirrVal.toFixed(2)}%`;
-                        xirrEl.className = `fw-extrabold mt-1 mb-0 ${xirrVal >= 0 ? 'text-success' : 'text-danger'}`;
+                        const available = Number.isFinite(xirrVal);
+                        xirrEl.textContent = available ? `${xirrVal.toFixed(2)}%` : '—';
+                        xirrEl.className = 'fw-extrabold mt-1 mb-0';
+                        if (available) xirrEl.classList.add(xirrVal >= 0 ? 'text-success' : 'text-danger');
                     }
 
                     const holdingsEl = document.getElementById('kpiHoldings');
@@ -231,7 +233,7 @@
 
         fetchAllocationData: async function() {
             try {
-                const result = await secureFetch('/cas_parser/v1/allocation/', 'GET');
+                const result = await secureFetch('/portfolio/v1/allocation/', 'GET');
                 if (result && result.st === 200 && result.data && result.data.by_amc) {
                     const container = document.getElementById('amcAllocationContainer');
                     if (!container) return;
@@ -258,7 +260,7 @@
 
         fetchCategoryData: async function() {
             try {
-                const result = await secureFetch('/cas_parser/v1/returns-by-category/', 'GET');
+                const result = await secureFetch('/portfolio/v1/returns-by-category/', 'GET');
                 if (result && result.st === 200 && Array.isArray(result.data)) {
                     const tbody = document.getElementById('categoryTableBody');
                     const legendList = document.getElementById('categoryLegendList');
@@ -335,7 +337,7 @@
             }
 
             try {
-                const result = await secureFetch('/cas_parser/v1/value-history/', 'POST', { period: period, scheme_ids: [] });
+                const result = await secureFetch('/portfolio/v1/value-history/', 'POST', { period });
                 if (result && result.st === 200 && result.data) {
                     const dates = result.data.value_series.map(item => item.date);
                     const portfolioValues = result.data.value_series.map(item => item.value);
